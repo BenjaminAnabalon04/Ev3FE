@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from catalogo.models import Libro
+from apps.catalogo.models import Libro
 
 class LibroSerializer(serializers.ModelSerializer):
     class Meta:

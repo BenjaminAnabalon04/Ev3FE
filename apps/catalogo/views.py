@@ -8,6 +8,11 @@ from apps.usuarios.models import PerfilUsuario
 
 from .forms import GeneroForm, LibroForm
 from .models import GeneroLiterario, Libro
+from rest_framework import status
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from .serializers import LibroSerializer
 
 # valor que recibe el select -> (campo real de orden, etiqueta visible)
 ORDENES = {
@@ -266,3 +271,57 @@ def editar_genero(request, pk):
             "genero": genero,
         },
     )
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def api_lista_libros(request):
+    if request.method == "POST" and not request.user.is_superuser:
+        return Response(
+            {"detail": "Solo el administrador puede crear libros."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    if request.method == "GET":
+        libros = Libro.objects.all()
+        serializer = LibroSerializer(libros, many=True)
+        return Response(serializer.data)
+
+    serializer = LibroSerializer(data=request.data)
+    if serializer.is_valid():
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(["GET", "PUT", "PATCH", "DELETE"])
+@permission_classes([IsAuthenticated])
+def api_detalle_libro(request, pk):
+    try:
+        libro = Libro.objects.get(pk=pk)
+    except Libro.DoesNotExist:
+        return Response(status=status.HTTP_404_NOT_FOUND)
+
+    if request.method in ("PUT", "PATCH", "DELETE") and not request.user.is_superuser:
+        return Response(
+            {"detail": "Solo el administrador puede modificar o eliminar libros."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    if request.method == "GET":
+        serializer = LibroSerializer(libro)
+        return Response(serializer.data)
+
+    if request.method in ("PUT", "PATCH"):
+        serializer = LibroSerializer(
+            libro,
+            data=request.data,
+            partial=(request.method == "PATCH"),
+        )
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    if request.method == "DELETE":
+        libro.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

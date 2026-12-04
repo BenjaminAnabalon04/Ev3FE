@@ -1,6 +1,12 @@
+from django.http import JsonResponse
 from django.shortcuts import render
 
 from apps.catalogo.models import Libro
+
+
+def health(request):
+    """Endpoint simple para health checks de la plataforma."""
+    return JsonResponse({"status": "ok"})
 
 
 def inicio(request):

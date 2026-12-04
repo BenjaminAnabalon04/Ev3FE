@@ -1,5 +1,5 @@
 from decimal import Decimal
-
+from django.contrib.auth.models import Group, Permission
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.db import transaction
@@ -16,7 +16,8 @@ class Command(BaseCommand):
         self.stdout.write("Poblando la base de datos de Librería Universo...")
 
         generos = self._crear_generos()
-        total_usuarios = self._crear_usuarios()
+        grupo_vendedor = self._crear_grupo_vendedor()
+        total_usuarios = self._crear_usuarios(grupo_vendedor)
         total_libros = self._crear_libros(generos)
 
         self.stdout.write(
@@ -26,7 +27,8 @@ class Command(BaseCommand):
             )
         )
         self.stdout.write(
-            "Credenciales: admin / Admin12345!  |  cliente / Cliente12345!"
+            "Credenciales: admin / Admin12345! | "
+            "vendedor / Vendedor12345! | cliente / Cliente12345!"
         )
 
     #Creacion 4
@@ -57,7 +59,7 @@ class Command(BaseCommand):
             self.stdout.write(f"  Género {accion}: {nombre}")
         return generos
 
-    def _crear_usuarios(self):
+    def _crear_usuarios(self, grupo_vendedor):
         datos = (
             {
                 "username": "admin",
@@ -87,6 +89,20 @@ class Command(BaseCommand):
                 "comuna": "Viña del Mar",
                 "direccion": "Av. Libertad 456",
             },
+            {
+                "username": "vendedor",
+                "email": "vendedor@libreriauniverso.cl",
+                "password": "Vendedor12345!",
+                "first_name": "Valentina",
+                "last_name": "Vendedora",
+                "is_staff": True,
+                "is_superuser": False,
+                "rut": "33.333.333-3",
+                "telefono": "+56 9 3333 3333",
+                "rol": PerfilUsuario.Rol.VENDEDOR,
+                "comuna": "Parral",
+                "direccion": "Comercio 123",
+            }
         )
 
         for item in datos:
@@ -122,6 +138,11 @@ class Command(BaseCommand):
                     "direccion": item["direccion"],
                 },
             )
+
+            if item["username"] == "vendedor":
+                user.groups.set([grupo_vendedor])
+            else:
+                user.groups.clear()
 
             accion = "creado" if creado else "actualizado"
             self.stdout.write(f"  Usuario {accion}: {item['username']}")
@@ -284,3 +305,20 @@ class Command(BaseCommand):
             )
 
         return len(datos)
+
+    def _crear_grupo_vendedor(self):
+        grupo, _ = Group.objects.get_or_create(name="Vendedor")
+
+        permisos = Permission.objects.filter(
+            content_type__app_label="catalogo",
+            codename__in=[
+                "view_generoliterario",
+                "view_libro",
+                
+            ],
+        )
+        grupo.permissions.set(permisos)
+        self.stdout.write(f"  Grupo Vendedor con {permisos.count()} permisos.")
+        return grupo
+
+
