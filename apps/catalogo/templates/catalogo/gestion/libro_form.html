@@ -26,7 +26,12 @@
                 {% endif %}
             </p>
 
-            <form method="post" enctype="multipart/form-data" novalidate>
+            <form
+                id="libro-form"
+                method="post"
+                enctype="multipart/form-data"
+                novalidate
+            >
                 {% csrf_token %}
 
                 {% if form.non_field_errors %}
@@ -95,4 +100,40 @@
         </div>
     </div>
 </section>
+
+{% if not form.instance.pk %}
+<script>
+document.getElementById("libro-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const form = event.target;
+    const datos = new FormData(form);
+
+
+    datos.set("destacado", form.destacado.checked ? "true" : "false");
+    datos.set("activo", form.activo.checked ? "true" : "false");
+    for (const [campo, valor] of [...datos.entries()]) {
+        if (valor instanceof File && valor.size === 0) {
+            datos.delete(campo);
+        }
+    }
+
+    const respuesta = await fetch("{% url 'catalogo:libros' %}", {
+        method: "POST",
+        headers: {
+            "X-CSRFToken": form.csrfmiddlewaretoken.value,
+        },
+        body: datos,
+        credentials: "same-origin",
+    });
+
+    if (respuesta.ok) {
+        window.location.href = "{% url 'catalogo:lista' %}";
+        return;
+    }
+
+    alert(JSON.stringify(await respuesta.json(), null, 2));
+});
+</script>
+{% endif %}
 {% endblock %}
